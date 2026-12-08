@@ -1,0 +1,21 @@
+{
+ "name": "room-designer",
+ "version": "1.0.0",
+ "private": true,
+ "dependencies": {
+  "@capacitor/android": "^7.0.0",
+  "@capacitor/cli": "^7.0.0",
+  "@capacitor/core": "^7.0.0",
+  "@capacitor/filesystem": "^7.0.0",
+  "@capacitor/share": "^7.0.0",
+  "three": "^0.187.0"
+ },
+ "devDependencies": {
+  "@capacitor/assets": "^3.0.5",
+  "esbuild": "^0.28.2"
+ },
+ "scripts": {
+  "build:web": "sh build-web.sh"
+ },
+ "license": "MIT"
+}
