@@ -1,0 +1,52 @@
+name: Build Windows
+on:
+  workflow_dispatch:
+jobs:
+  win:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - name: Prepare app
+        shell: bash
+        run: |
+          mkdir desk
+          cp www/index.html desk/index.html
+          cat > desk/main.js <<'EOF'
+          const {app,BrowserWindow,Menu}=require('electron');
+          const path=require('path');
+          function create(){
+            Menu.setApplicationMenu(null);
+            const w=new BrowserWindow({width:1280,height:800,title:'مصمم الغرف والمستودعات'});
+            w.loadFile(path.join(__dirname,'index.html'));
+          }
+          app.whenReady().then(create);
+          app.on('window-all-closed',()=>app.quit());
+          EOF
+          cat > desk/package.json <<'EOF'
+          {
+            "name": "room-designer",
+            "version": "1.0.0",
+            "description": "Room and Warehouse Designer",
+            "author": "Ahmed Fuad",
+            "license": "MIT",
+            "main": "main.js",
+            "build": {
+              "appId": "com.roomdesigner.desktop",
+              "productName": "RoomDesigner",
+              "files": ["main.js", "index.html"],
+              "win": { "target": "portable", "artifactName": "RoomDesigner.exe" }
+            }
+          }
+          EOF
+      - name: Build exe
+        shell: bash
+        working-directory: desk
+        run: |
+          npm install --save-dev electron@33 electron-builder@25
+          npx electron-builder --win portable
+      - uses: actions/upload-artifact@v4
+        with:
+          name: room-designer-windows
+          path: desk/dist/RoomDesigner.exe
