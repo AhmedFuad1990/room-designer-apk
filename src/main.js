@@ -4,7 +4,7 @@ import {parseNum,totals,money} from './quote.js';
 import {design,report,DEFAULTS,NEED} from './pump.js';
 import {parseLatLon,parseKml,kmzText,toMetres} from './kml.js';
 const $=id=>document.getElementById(id);
-const TYPES={wall:['جدار',3,3,.2,'#d9d2c5','build'],door:['باب',1,2.1,.25,'#7a4b2a','build'],ddoor:['باب مزدوج',1.8,2.2,.25,'#7a4b2a','build'],gate:['باب مستودع',3.5,3,.25,'#8a949c','build'],gdoor:['باب زجاج',1,2.2,.25,'#9aa7b0','build'],gdoor2:['باب زجاج مزدوج',1.8,2.2,.25,'#9aa7b0','build'],window:['شباك',1.2,1,.25,'#7ec8e3','build'],bwindow:['شباك كبير',2.4,1.4,.25,'#7ec8e3','build'],
+const TYPES={wall:['جدار',3,3,.2,'#d9d2c5','build'],door:['باب',1,2.1,.25,'#7a4b2a','build'],ddoor:['باب مزدوج',1.8,2.2,.25,'#7a4b2a','build'],gate:['باب مستودع',3.5,3,.25,'#8a949c','build'],gdoor:['باب زجاج',1,2.2,.25,'#9aa7b0','build'],gdoor2:['باب زجاج مزدوج',1.8,2.2,.25,'#9aa7b0','build'],window:['شباك',1.2,1,.25,'#7ec8e3','build'],bwindow:['شباك كبير',2.4,1.4,.25,'#7ec8e3','build'],roof:['سقف',6,.2,5,'#b05a43','build'],
 roomkit:['غرفة بجدران قابلة للتعديل',4,3,4,'#d9d2c5','ready'],room:['غرفة جاهزة (كتلة)',4,3,4,'#e3d3b5','ready'],house:['بيت (كتلة)',8,3.2,6,'#eadfc8','ready'],
 hangar:['هنجر',10,4,15,'#8d99a3','steel'],column:['عمود حديد',.2,3,.2,'#55636e','steel'],beam:['جسر حديد',4,.2,.1,'#55636e','steel'],
 solar:['ألواح شمسية',4.6,.8,2.28,'#173a6b','out'],tree:['شجرة',2.5,3.5,2.5,'#4f8a3c','out'],palm:['نخلة',3,5,3,'#3f7d34','out'],fence:['سور حديد',5,1.5,.08,'#3c444b','out'],blockfence:['سور مبني',5,2.5,.2,'#c8b08a','out'],
@@ -17,6 +17,8 @@ const CATS={draw:'رسم ومجسمات',build:'جدران وفتحات',ready:'
 const PIPES={line:['خط رسم','#333333',.03,0],main:['ماسورة رئيسية','#1565c0',.14,110],sub:['ماسورة فرعية','#00a5a0',.1,63],drip:['خط تنقيط','#222222',.05,16],cable:['كيبل كهرباء','#e53935',.06,0]};
 const DRAW={rect:'رسم مستطيل',circle:'رسم دائرة',free:'رسم حر',polyg:'مضلع بالنقاط'};
 const HSTYLE={gable:'هنجر جملون',mono:'هنجر مائل (ميل واحد)',flat:'هنجر مربع (سقف مسطح)'};
+const ROOFS={gable:'سقف جملون',mono:'سقف مائل',flat:'سقف مسطح'};
+const rstyle=i=>i.rs||'gable',rrise=i=>rstyle(i)==='flat'?0:i.rise??+(i.d*(rstyle(i)==='mono'?.12:.2)).toFixed(2),rarea=i=>rstyle(i)==='gable'?2*i.w*Math.hypot(i.d/2,rrise(i)):rstyle(i)==='mono'?i.w*Math.hypot(i.d,rrise(i)):i.w*i.d;
 const hstyle=i=>i.style||'gable',hrise=i=>hstyle(i)==='flat'?0:i.rise??+(i.w*(hstyle(i)==='mono'?.1:.15)).toFixed(2),roofW=i=>hstyle(i)==='gable'?2*Math.hypot(i.w/2,hrise(i)):Math.hypot(i.w,hrise(i));
 const ROUND=new Set(['scircle','cylin','sphere','cone','dome']),PULL=new Set(['srect','box3','box','wall','blockfence','plot','scircle','cylin','cone','poly','pyramid','sphere','dome','column','room','house','hangar','tank']);
 const SOLAR={pw:1.13,pl:2.28,c:4,rr:2,g:1,gx:1,gapx:.5,gapz:1.5,tilt:25,base:.5,margin:.6,sw:20,sd:10};
@@ -29,7 +31,7 @@ function upgrade(i){if(i.t==='solar'&&i.c===undefined){Object.assign(i,{...SOLAR
 const perim=p=>plen([...p,p[0]]),areaText=a=>`${a.toLocaleString('en-US',{maximumFractionDigits:1})} م² = ${(a/10000).toFixed(3)} هكتار = ${(a/1000).toFixed(2)} دونم`;
 const ISROW=t=>t==='palmrow'||t==='treerow';
 const plen=p=>p.reduce((a,q,i)=>i?a+Math.hypot(q[0]-p[i-1][0],q[1]-p[i-1][1]):0,0);
-const label=i=>i.t==='pipe'?PIPES[i.k][0]:i.t==='hangar'?HSTYLE[hstyle(i)]:TYPES[i.t][0];
+const label=i=>i.t==='pipe'?PIPES[i.k][0]:i.t==='hangar'?HSTYLE[hstyle(i)]:i.t==='roof'?ROOFS[rstyle(i)]:TYPES[i.t][0];
 const OPEN=new Set(['gdoor','gdoor2','door','ddoor','gate','window','bwindow']),WALLS=new Set(['wall','blockfence']),PW=1.13,PL=2.28
 const multi=new Set();let multiMode=false,snapOn=true,mark=null,hover=null,lastTyped=null;
 function isOn(i){return i===sel||multi.has(i.id)}
@@ -77,6 +79,10 @@ function solarShape(g,it,c){const m=solarDims(it),tl=rad(it.tilt),lite=m.panels>
   for(let i=0;i<it.c;i++)for(let k=0;k<it.rr;k++){const x=-m.gw/2+i*(it.pw+.02)+it.pw/2,pz=-m.sl/2+k*(it.pl+.02)+it.pl/2;cube(table,it.pw,.04,it.pl,x,0,pz,c);if(!lite)for(const f of[-.25,0,.25])cube(table,it.pw,.005,.012,x,.025,pz+f*it.pl,'#9fb3c8')}g.add(table);
   const posts=Math.max(2,Math.ceil(m.gw/3)+1);for(let i=0;i<posts;i++){const x=x0+.12+(m.gw-.24)*i/(posts-1),zf=z+m.gd/2-.04,zb=z-m.gd/2+.04;if(it.base>.01)cube(g,.07,it.base,.07,x,it.base/2,zf,'#7c858c');cube(g,.07,it.base+m.rise+.01,.07,x,(it.base+m.rise)/2,zb,'#7c858c');bar(g,[x,it.base,zf],[x,it.base+m.rise,zb],.06,'#7c858c')}}
  if(it===sel){const e=new T.LineSegments(new T.EdgesGeometry(new T.PlaneGeometry(m.sW,m.sD)),new T.LineBasicMaterial({color:0xd35400}));e.rotation.x=-Math.PI/2;e.position.y=.04;g.add(e)}}
+function roofShape(g,it,c){const{w,h,d}=it,st=rstyle(it),r=rrise(it);
+ if(st==='flat'){cube(g,w,h,d,0,h/2,0,c);cube(g,w,.1,.08,0,h+.05,-d/2+.04,c);cube(g,w,.1,.08,0,h+.05,d/2-.04,c);cube(g,.08,.1,d-.16,-w/2+.04,h+.05,0,c);cube(g,.08,.1,d-.16,w/2-.04,h+.05,0,c);return}
+ const pl=(z0,y0,z1,y1)=>{const L=Math.hypot(z1-z0,y1-y0),q=new T.Group();q.position.set(0,(y0+y1)/2+h/2,(z0+z1)/2);q.rotation.x=-Math.atan2(y1-y0,z1-z0);cube(q,w,h,L,0,0,0,c);g.add(q)};
+ if(st==='gable'){pl(-d/2,0,0,r);pl(0,r,d/2,0);cube(g,w+.04,.06,.22,0,r+h*.95,0,'#8c4535')}else pl(-d/2,0,d/2,r)}
 function legs(g,w,d,h,c,k=.05){for(const x of[-1,1])for(const z of[-1,1])cube(g,k,h,k,x*(w/2-k/2),h/2,z*(d/2-k/2),c)}
 function bedShape(g,w,d,y,c){cube(g,w,.25,d,0,y+.27,0,'#6e4f38');cube(g,w-.06,.2,d-.06,0,y+.5,0,'#f1ede4');cube(g,w-.04,.06,d*.62,0,y+.62,d*.18,c);
  const n=w>1.4?2:1;for(let i=0;i<n;i++)cube(g,w/n-.2,.12,.35,-w/2+w/n*(i+.5),y+.66,-d/2+.28,'#ffffff')}
@@ -117,7 +123,7 @@ function shape(g,it,c){const{w,h,d,t}=it;
  if(FARM.has(t))return farmShape(g,it,c);
  if(ISROW(t)){for(let i=0;i<it.n;i++){const one=new T.Group();shape(one,{t:t==='palmrow'?'palm':'tree',w,h,d},c);one.position.x=(i-(it.n-1)/2)*it.gap;g.add(one)}return}
  if(WALLS.has(t))wallShape(g,it,c);else if(OPEN.has(t))openShape(g,it,c);
- else if(t==='room'||t==='house')block(g,it,c);else if(t==='hangar')hangarShape(g,it,c);else if(t==='solar')solarShape(g,it,c);
+ else if(t==='room'||t==='house')block(g,it,c);else if(t==='hangar')hangarShape(g,it,c);else if(t==='roof')roofShape(g,it,c);else if(t==='solar')solarShape(g,it,c);
  else if(t==='column'){cube(g,w,h,.03,0,h/2,-d/2+.015,c);cube(g,w,h,.03,0,h/2,d/2-.015,c);cube(g,.03,h,d,0,h/2,0,c);cube(g,w+.15,.03,d+.15,0,.015,0,c)}
  else if(t==='beam'){cube(g,w,.025,d,0,h-.012,0,c);cube(g,w,.025,d,0,.012,0,c);cube(g,w,h,.02,0,h/2,0,c)}
  else if(t==='tree'){cyl(g,w*.06,w*.08,h*.45,0,h*.225,0,'#7a5535');const m=new T.Mesh(new T.IcosahedronGeometry(.5,1),new T.MeshLambertMaterial({color:c,flatShading:true}));m.scale.set(w,h*.65,d);m.position.y=h*.675;g.add(m)}
@@ -144,10 +150,20 @@ function add(t,extra){snap();
   if(OPEN.has(t)){const walls=S.items.filter(i=>WALLS.has(i.t)),dist=w=>Math.hypot(w.x-cam.x,w.z-cam.z);if(walls.length){const w=walls.sort((a,b)=>dist(a)-dist(b))[0];sel.x=w.x;sel.z=w.z;stick(sel)}}
   S.items.push(sel)}
  save();build()}
+function autoRoof(){
+ const src=picked().filter(i=>i.t==='wall'),items=src.length?src:S.items.filter(i=>i.t==='wall');
+ if(!items.length)return toast('ارسم جدراناً أولاً (أو حدّد الجدران التي تريد تسقيفها)');
+ const a0=items[0].a||0,c=Math.cos(rad(a0)),s=Math.sin(rad(a0));let u0=1e9,u1=-1e9,v0=1e9,v1=-1e9,top=0;
+ for(const i of items){const ca=Math.cos(rad(i.a)),sa=Math.sin(rad(i.a));
+  for(const lx of[-i.w/2,i.w/2])for(const lz of[-i.d/2,i.d/2]){const X=i.x+lx*ca-lz*sa,Z=i.z+lx*sa+lz*ca,u=X*c+Z*s,v=-X*s+Z*c;u0=Math.min(u0,u);u1=Math.max(u1,u);v0=Math.min(v0,v);v1=Math.max(v1,v)}
+  top=Math.max(top,(i.y||0)+i.h)}
+ const ov=.3,uw=u1-u0+2*ov,vd=v1-v0+2*ov,uc=(u0+u1)/2,vc=(v0+v1)/2,X=uc*c-vc*s,Z=uc*s+vc*c,sw=vd>uw,r2=n=>+n.toFixed(2);
+ snap();const r=make('roof',r2(X),r2(Z),{y:r2(top),a:sw?(a0+90)%360:a0%360,w:r2(sw?vd:uw),d:r2(sw?uw:vd),rs:'gable'});S.items.push(r);sel=r;save();build();
+ toast(`تم وضع السقف فوق ${items.length} جدار (بروز ${ov*100} سم). غيّر الشكل والميل من الخصائص`,3500)}
 let cat='build';
 function menu(){$('cats').replaceChildren(...Object.entries(CATS).map(([k,n])=>{const b=document.createElement('button');b.textContent=n;b.className=k===cat?'on':'';b.dataset.k=k;b.onclick=()=>{cat=k;menu()};return b}));
  $('add').replaceChildren(...Object.entries(TYPES).filter(([,v])=>v[5]===cat).map(([t,v])=>{const b=document.createElement('button');b.textContent='+ '+v[0];b.onclick=()=>add(t);return b}));
- if(cat==='farm')$('add').prepend(...Object.entries(PIPES).filter(([k])=>k!=='line').map(([k,v])=>{const b=document.createElement('button');b.textContent='✎ '+v[0];b.className='pipe';b.onclick=()=>startPath(k);return b}));if(cat==='draw')$('add').prepend(...Object.entries(DRAW).map(([k,v])=>{const b=document.createElement('button');b.textContent='✎ '+v;b.className='pipe';b.onclick=()=>startPath(k);return b}));if(cat==='steel'){const first=$('add').firstChild;first.textContent='+ '+HSTYLE.gable;first.after(...['mono','flat'].map(st=>{const b=document.createElement('button');b.textContent='+ '+HSTYLE[st];b.onclick=()=>add('hangar',{style:st});return b}))}if(cat==='farm'){const b=document.createElement('button');b.textContent='📐 حدود المزرعة ومساحتها';b.className='on farmbtn';b.onclick=()=>startPath('farm');$('add').prepend(b)}$('add').scrollLeft=0}
+ if(cat==='farm')$('add').prepend(...Object.entries(PIPES).filter(([k])=>k!=='line').map(([k,v])=>{const b=document.createElement('button');b.textContent='✎ '+v[0];b.className='pipe';b.onclick=()=>startPath(k);return b}));if(cat==='draw')$('add').prepend(...Object.entries(DRAW).map(([k,v])=>{const b=document.createElement('button');b.textContent='✎ '+v;b.className='pipe';b.onclick=()=>startPath(k);return b}));if(cat==='steel'){const first=$('add').firstChild;first.textContent='+ '+HSTYLE.gable;first.after(...['mono','flat'].map(st=>{const b=document.createElement('button');b.textContent='+ '+HSTYLE[st];b.onclick=()=>add('hangar',{style:st});return b}))}if(cat==='build'){const rb=[...$('add').children].find(b=>b.textContent==='+ سقف');if(rb)rb.textContent='+ '+ROOFS.gable;const mk=(txt,fn,cl)=>{const b=document.createElement('button');b.textContent=txt;if(cl)b.className=cl;b.onclick=fn;return b};$('add').append(mk('+ '+ROOFS.mono,()=>add('roof',{rs:'mono'})),mk('+ '+ROOFS.flat,()=>add('roof',{rs:'flat',col:'#bdb7a9'})));$('add').prepend(mk('🏠 سقف تلقائي على الجدران',autoRoof,'on'))}if(cat==='farm'){const b=document.createElement('button');b.textContent='📐 حدود المزرعة ومساحتها';b.className='on farmbtn';b.onclick=()=>startPath('farm');$('add').prepend(b)}$('add').scrollLeft=0}
 // drawing pipes and measuring: tap points on the ground
 let path=null;const prev=new T.Group();scene.add(prev);
 let stroke=null;
@@ -188,13 +204,14 @@ function movePull(e){const m=((e.clientX-pd.x)*pd.vx+(e.clientY-pd.y)*pd.vy)/pd.
  else{const k=face[1]==='x'?'w':'d',v=Math.min(200,Math.max(.05,r(o[k]+m))),dm=v-o[k];it[k]=v;it.x=o.x+dir.x*dm/2;it.z=o.z+dir.z*dm/2}
  build();$('phint').textContent=face==='top'?`الارتفاع ${it.h.toFixed(2)} م`:face==='round'?`القطر ${it.w.toFixed(2)} م`:`${face[1]==='x'?'العرض':'العمق'} ${(face[1]==='x'?it.w:it.d).toFixed(2)} م`}
 const PHINT='رفع/دفع: اسحب وجه الشكل. السطح العلوي للارتفاع، والجانب للمقاس';
-function boq(){const n={},len={};const farms=[],sol=[];let panels=0,palms=0,trees=0,area=0,zr=0,zs=0;
+function boq(){const n={},len={};const farms=[],sol=[];let panels=0,palms=0,trees=0,area=0,zr=0,zs=0,ra=0;
  for(const i of S.items){if(i.t==='pipe'){if(i.k==='line')continue;const key=PIPES[i.k][0]+(i.dia?' قطر '+i.dia+' مم':'');len[key]=(len[key]||0)+plen(i.pts);continue}
+  if(i.t==='roof')ra+=rarea(i);
   if(i.t==='hangar'){if(i.zinc!==false)zr+=roofW(i)*(i.d+.3);if(i.sides)zs+=2*i.d*i.h+2*i.w*i.h-Math.min(4,i.w*.6)*i.h+(hstyle(i)==='mono'?i.d*hrise(i):0)}
   if(i.t==='farm'){farms.push(`- المساحة: ${areaText(polyArea(i.pts))}`,`- المحيط: ${perim(i.pts).toFixed(1)} م${i.fence?' (طول السور)':''}`);continue}
   if(i.t==='solar'){const m=solarDims(i);panels+=m.panels;sol.push(`- ${i.g} مجموعة (${i.c}×${i.rr}) لوح ${i.pw}×${i.pl} م، ميل ${i.tilt}°: ${m.panels} لوح، السطح المطلوب ${m.need.toFixed(1)} م²`)}else if(i.t==='palm')palms++;else if(i.t==='tree')trees++;else if(i.t==='palmrow')palms+=i.n;else if(i.t==='treerow')trees+=i.n;else if(i.t==='plot')area+=i.w*i.d;
   if(!['solar','palm','tree','palmrow','treerow'].includes(i.t))n[label(i)]=(n[label(i)]||0)+1}
- const L=['جدول كميات مبدئي من الرسم',`مساحة الأرض: ${(S.W*S.D).toFixed(0)} م²`];if(area)L.push(`مساحة القطع الزراعية: ${area.toFixed(0)} م²`);if(zr)L.push(`زنك السقف: ${zr.toFixed(0)} م²`);if(zs)L.push(`زنك الجوانب (بدون مثلثات الواجهتين): ${zs.toFixed(0)} م²`);if(panels)L.push(`الألواح الشمسية: ${panels} لوح`);if(palms)L.push(`النخيل: ${palms}`);if(trees)L.push(`الأشجار: ${trees}`);
+ const L=['جدول كميات مبدئي من الرسم',`مساحة الأرض: ${(S.W*S.D).toFixed(0)} م²`];if(area)L.push(`مساحة القطع الزراعية: ${area.toFixed(0)} م²`);if(zr)L.push(`زنك السقف: ${zr.toFixed(0)} م²`);if(ra)L.push(`مساحة الأسقف: ${ra.toFixed(1)} م²`);if(zs)L.push(`زنك الجوانب (بدون مثلثات الواجهتين): ${zs.toFixed(0)} م²`);if(panels)L.push(`الألواح الشمسية: ${panels} لوح`);if(palms)L.push(`النخيل: ${palms}`);if(trees)L.push(`الأشجار: ${trees}`);
  if(farms.length)L.push('حدود المزرعة:',...farms);if(sol.length)L.push('قواعد الألواح:',...sol);const l=Object.entries(len);if(l.length)L.push('','الأطوال الأفقية (بدون الهالك والنزلات):',...l.map(([k,v])=>`- ${k}: ${v.toFixed(1)} م`));const c=Object.entries(n);if(c.length)L.push('','العناصر:',...c.map(([k,v])=>`- ${k}: ${v}`));return L.join('\n')}
 function build(){if(sel)multi.clear();else for(const id of[...multi])if(!S.items.some(i=>i.id===id))multi.delete(id);clear(floor);clear(objs);const pic=S.img&&bg&&bg.tex;if(pic){const m=new T.Mesh(new T.PlaneGeometry(S.W,S.D),new T.MeshBasicMaterial({map:bg.tex,transparent:true,opacity:bg.op,depthWrite:false}));m.rotation.x=-Math.PI/2;m.position.y=-.01;m.renderOrder=-1;floor.add(m)}else cube(floor,S.W,.05,S.D,0,-.03,0,'#cfcac0');
  const p=[];const big=Math.max(S.W,S.D),st=big>600?50:big>200?20:big>60?5:1;for(let x=0;x<=S.W+.001;x+=st)p.push(x-S.W/2,.002,-S.D/2,x-S.W/2,.002,S.D/2);for(let z=0;z<=S.D+.001;z+=st)p.push(-S.W/2,.002,z-S.D/2,S.W/2,.002,z-S.D/2);
@@ -233,7 +250,7 @@ const save=()=>{try{localStorage.setItem('room3d',JSON.stringify(S))}catch(e){}}
 let redo=[];
 const snap=()=>{redo=[];hist.push(JSON.stringify(S));if(hist.length>40)hist.shift()};
 function panel(){const many=!sel&&multi.size>0;$('p').hidden=!sel&&!many;$('p').classList.toggle('many',many);if(many){const l=picked(),g=l[0]?.gid,one=g&&l.every(i=>i.gid===g);$('nm').textContent=(one?'مجموعة':'تحديد متعدد')+` (${l.length})`+(l.some(i=>i.lock)?' 🔒':'');$('pos').textContent='';$('mgroup').disabled=l.length<2||!!one;$('mungroup').disabled=!l.some(i=>i.gid);const lk=l.every(i=>i.lock);$('mlock').textContent=lk?'🔓 فتح القفل':'🔒 قفل';return}if(!sel)return;
- $('qlock').textContent=sel.lock?'🔓 فتح القفل':'🔒 قفل';for(const e of $('pbody').querySelectorAll('input,button:not(#sopen)'))e.disabled=!!sel.lock;for(const id of['rot','r90','del','sopen'])$(id).disabled=!!sel.lock;$('nm').textContent=label(sel)+(sel.lock?' 🔒':'');const pipe=sel.t==='pipe',row=ISROW(sel.t);$('pipef').hidden=!pipe;$('rowf').hidden=!row;const hg=sel.t==='hangar';$('hgf').hidden=!hg;if(hg){$('hstyle').textContent='الشكل: '+HSTYLE[hstyle(sel)].replace('هنجر ','');$('risel').hidden=hstyle(sel)==='flat';$('irise').value=hrise(sel);$('zroof').textContent=sel.zinc===false?'السقف: شفاف':'السقف: زنك';$('zside').textContent=sel.sides?'الجوانب: زنك':'الجوانب: مفتوحة'}$('rot').hidden=$('r90').hidden=pipe;
+ $('qlock').textContent=sel.lock?'🔓 فتح القفل':'🔒 قفل';for(const e of $('pbody').querySelectorAll('input,button:not(#sopen)'))e.disabled=!!sel.lock;for(const id of['rot','r90','del','sopen'])$(id).disabled=!!sel.lock;$('nm').textContent=label(sel)+(sel.lock?' 🔒':'');const pipe=sel.t==='pipe',row=ISROW(sel.t);$('pipef').hidden=!pipe;$('rowf').hidden=!row;const rf=sel.t==='roof',hg=sel.t==='hangar'||rf;$('hgf').hidden=!hg;if(hg){$('zroof').style.display=$('zside').style.display=rf?'none':'';if(rf){$('hstyle').textContent='الشكل: '+ROOFS[rstyle(sel)].replace('سقف ','');$('risel').hidden=rstyle(sel)==='flat';$('irise').value=rrise(sel)}else{$('hstyle').textContent='الشكل: '+HSTYLE[hstyle(sel)].replace('هنجر ','');$('risel').hidden=hstyle(sel)==='flat';$('irise').value=hrise(sel);$('zroof').textContent=sel.zinc===false?'السقف: شفاف':'السقف: زنك';$('zside').textContent=sel.sides?'الجوانب: زنك':'الجوانب: مفتوحة'}}$('rot').hidden=$('r90').hidden=pipe;
  if(row){$('irn').value=sel.n;$('irg').value=sel.gap}
  if(pipe){$('dims').hidden=$('sun').hidden=true;$('idia').value=sel.dia||'';$('dial').hidden=sel.k==='cable';$('plen').textContent=`الطول ${plen(sel.pts).toFixed(1)} م`;$('pos').textContent='';return}const sun=sel.t==='solar';$('dims').hidden=sun;$('sun').hidden=!sun;if(sun){const m=solarDims(sel);$('cnt').textContent=`اتجاهها ${Math.round(panelAz(sel))}° (${compassName(panelAz(sel))}) · ${m.panels} لوح · السطح المطلوب ${m.sW.toFixed(2)}×${m.sD.toFixed(2)} = ${m.need.toFixed(1)} م²`}
  $('colf').hidden=sel.t==='pipe';$('col').value=sel.col||TYPES[sel.t]?.[4]||'#888888';
@@ -288,7 +305,7 @@ $('done').onclick=()=>{if(path.k==='polyg'||path.k==='farm'){if(path.pts.length<
 $('boq').onclick=()=>{$('bdlg').hidden=false;$('btxt').value=boq();$('bmsg').textContent=''};
 $('bclose').onclick=()=>$('bdlg').hidden=true;
 $('bcopy').onclick=()=>{$('btxt').select();const f=()=>$('bmsg').textContent='انسخ النص يدوياً';navigator.clipboard?navigator.clipboard.writeText($('btxt').value).then(()=>$('bmsg').textContent='تم النسخ',f):f()};
-$('hstyle').onclick=()=>{snap();const k=Object.keys(HSTYLE);sel.style=k[(k.indexOf(hstyle(sel))+1)%k.length];delete sel.rise;save();build()};
+$('hstyle').onclick=()=>{snap();if(sel.t==='roof'){const k=Object.keys(ROOFS);sel.rs=k[(k.indexOf(rstyle(sel))+1)%k.length];delete sel.rise;save();build();return}const k=Object.keys(HSTYLE);sel.style=k[(k.indexOf(hstyle(sel))+1)%k.length];delete sel.rise;save();build()};
 $('irise').onchange=e=>{const v=parseFloat(e.target.value);if(sel&&v>=0&&v<=20){snap();sel.rise=v;save()}build()};
 $('ffence').onclick=()=>{snap();sel.fence=!sel.fence;save();build()};
 $('zroof').onclick=()=>{snap();sel.zinc=sel.zinc===false;save();build()};
@@ -684,6 +701,7 @@ function quoteRows(){const m=new Map(),add=(name,unit,qty,off)=>{const key='a:'+
   if(t==='pipe'){if(i.k!=='line')add(PIPES[i.k][0]+(i.dia?` قطر ${i.dia} مم`:''),'م',plen(i.pts));continue}
   if(t==='farm'){if(i.fence)add('سور محيط المزرعة','م',perim(i.pts));continue}
   if(t==='solar'){const k=solarDims(i);add(`لوح شمسي ${dimTxt(i.pw,i.pl)} م`,'لوح',k.panels);add('هيكل تثبيت الألواح الشمسية','لوح',k.panels);continue}
+  if(t==='roof'){add(`${label(i)} ${dimTxt(i.w,i.d)} م`,'م²',rarea(i));continue}
   if(t==='hangar'){add(`${label(i)} ${dimTxt(i.w,i.d)} م بارتفاع ${num(i.h)} م (الهيكل)`,'م²',i.w*i.d);if(i.zinc!==false)add('زنك سقف الهنجر','م²',roofW(i)*(i.d+.3));if(i.sides)add('زنك جوانب الهنجر (بدون مثلثات الواجهتين)','م²',2*i.d*i.h+2*i.w*i.h-Math.min(4,i.w*.6)*i.h+(hstyle(i)==='mono'?i.d*hrise(i):0));continue}
   if(WALLS.has(t)||t==='fence'){add(`${label(i)} بارتفاع ${num(i.h)} م`,'م',i.w);continue}
   if(t==='palm'||t==='tree'){add(t==='palm'?'نخلة':'شجرة','عدد',1);continue}
