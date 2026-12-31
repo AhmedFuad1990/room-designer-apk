@@ -1,0 +1,30 @@
+name: Build Windows
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+permissions:
+  contents: write
+jobs:
+  win:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - run: npm install
+      - run: npm run build:web
+      - name: Package
+        shell: bash
+        run: |
+          mkdir -p winapp && cp win/main.cjs winapp/main.cjs && cp www/index.html winapp/index.html
+          cat > winapp/package.json <<'J'
+          {"name":"room-designer-3d","version":"1.0.0","main":"main.cjs","description":"مصمم 3D متعدد","author":"Ahmed Fuad"}
+          J
+          cd winapp && npm install --save-dev electron@33 electron-builder@25 && npx electron-builder --win portable --x64 -c.productName="Room Designer 3D" -c.appId=com.roomdesigner.app -c.artifactName="Room-Designer-3D-Windows.exe" -c.directories.output=out
+      - name: Publish to Releases
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release upload latest winapp/out/Room-Designer-3D-Windows.exe --clobber || gh release create latest winapp/out/Room-Designer-3D-Windows.exe --title "أحدث نسخة" --notes "نسخة ويندوز"
