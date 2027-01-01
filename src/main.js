@@ -413,8 +413,8 @@ function valid(s){return s&&s.W>0&&s.D>0&&Array.isArray(s.items)&&s.items.every(
 function load(s){if(s.geo!==undefined&&!(s.geo&&Number.isFinite(s.geo.lat)&&Number.isFinite(s.geo.lon)&&Math.abs(s.geo.lat)<=85&&Math.abs(s.geo.lon)<=180))delete s.geo;if(s.pump!==undefined&&!(s.pump&&typeof s.pump==='object'&&!Array.isArray(s.pump)))delete s.pump;if(s.quote!==undefined&&!okQuote(s.quote))delete s.quote;if(s.site!==undefined&&!okSite(s.site))delete s.site;multi.clear();s.items.forEach(upgrade);S=s;nid=1+Math.max(0,...S.items.map(i=>i.id||0))}
 $('imp').onclick=()=>{try{const s=JSON.parse($('txt').value);if(!valid(s))throw 0;snap();load(s);sel=null;sync();save();build();fit();draw();$('dlg').hidden=true}catch(e){$('msg').textContent='النص غير صالح'}};
 try{const s=JSON.parse(localStorage.getItem('room3d'));if(valid(s))load(s)}catch(e){}
-sync();fit();new ResizeObserver(draw).observe($('v'));build();fit();draw();
-function fit(){const a=$('v').clientWidth/$('v').clientHeight||1;cam.r=Math.max(S.W*1.6/a,S.D*1.8)}
+sync();fit();{let lw=0;new ResizeObserver(()=>{const w=$('v').clientWidth;if(lw&&Math.abs(w-lw)>80){fit()}lw=w;draw()}).observe($('v'))}build();fit();draw();
+function fit(){const a=$('v').clientWidth/$('v').clientHeight||1,t=Math.tan(Math.PI/8),E=Math.hypot(S.W,S.D)/2;cam.r=top?Math.max(S.W/2*1.2/(a*.35),S.D/2*1.2/.35):Math.max(E*1.2/(a*t),E*1.05/t)}
 
 let mpan=null,mouse=null,clip=null;
 cv.tabIndex=0;cv.style.outline='none';
